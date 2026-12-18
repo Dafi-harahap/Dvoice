@@ -13,8 +13,7 @@ pub fn split_audiobook_chunks(text: &str, max_chars: usize) -> Vec<String> {
     let limit = max_chars.max(80);
     let mut chunks = Vec::new();
     let mut cur = String::new();
-    for sentence in text.split_inclusive(['.', '!', '?', '
-']) {
+    for sentence in text.split_inclusive(['.', '!', '?', '\n']) {
         let s = sentence.trim();
         if s.is_empty() {
             continue;
@@ -54,11 +53,7 @@ fn parse_ts(ts: &str) -> Result<u64, String> {
 
 pub fn parse_srt(srt: &str) -> Result<Vec<SrtCue>, String> {
     let mut cues = Vec::new();
-    for block in srt.replace("
-", "
-").split("
-
-") {
+    for block in srt.replace("\r\n", "\n").split("\n\n") {
         let lines: Vec<&str> = block.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
         if lines.len() < 3 {
             continue;
