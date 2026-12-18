@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>DVoice — 646 Bahasa (Rust Mobile)</title>
+  <style>
+    :root {
+      --bg: #0a0d12;
+      --card: #131822;
+      --border: #232c3d;
+      --text: #eef2f7;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent2: #0284c7;
+      --ok: #22c55e;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg); color: var(--text);
+      padding: 12px; max-width: 740px; margin-inline: auto;
+    }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    h1 { font-size: 1.08rem; margin: 0; }
+    .pill { font-size: 0.74rem; padding: 4px 10px; border-radius: 999px; background: #1e293b; color: var(--accent); }
+    .pill.ok { color: var(--ok); }
+    .pill.err { color: var(--err); }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 13px; margin-bottom: 12px; }
+    .tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 10px; }
+    .tab {
+      background: var(--card); border: 1px solid var(--border); color: var(--muted);
+      padding: 8px 12px; border-radius: 8px; cursor: pointer; white-space: nowrap; font-size: 0.84rem;
+    }
+    .tab.active { background: var(--accent2); color: #fff; border-color: var(--accent); font-weight: 600; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    label { display: block; font-size: 0.78rem; color: var(--muted); margin: 9px 0 4px; }
+    input, select, textarea {
+      width: 100%; background: #090c10; color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 9px; font-size: 0.9rem;
+    }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .chip { background: #1e293b; border: 1px solid var(--border); color: var(--text); padding: 4px 9px; border-radius: 999px; font-size: 0.76rem; cursor: pointer; }
+    button.primary {
+      margin-top: 12px; width: 100%; padding: 11px; border: none; border-radius: 9px;
+      background: var(--accent); color: #04131c; font-weight: 700; font-size: 0.92rem; cursor: pointer;
+    }
+    button.secondary {
+      margin-top: 8px; width: 100%; padding: 9px; border: 1px solid var(--border); border-radius: 8px;
+      background: #1b2230; color: var(--text); font-weight: 600; cursor: pointer;
+    }
+    button.rec {
+      margin-top: 8px; width: 100%; padding: 10px; border: 1px solid var(--err); border-radius: 8px;
+      background: #2b1215; color: #fca5a5; font-weight: 600; cursor: pointer;
+    }
+    button.rec.recording { background: var(--err); color: #fff; }
+    audio { width: 100%; margin-top: 10px; }
+    a.dl { display: inline-block; margin-top: 8px; color: var(--accent); font-size: 0.84rem; text-decoration: none; }
+    pre {
+      background: #090c10; border: 1px solid var(--border); border-radius: 8px;
+      padding: 9px; font-size: 0.76rem; color: #cbd5e1; white-space: pre-wrap; margin-bottom: 0;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>DVoice</h1>
+    <span class="pill" id="connPill">Belum cek</span>
+  </header>
+
+  <div class="card">
+    <label>Server OmniVoice Gateway (Termux: http://127.0.0.1:8000 atau URL Colab T4)</label>
+    <input id="serverUrl" value="http://127.0.0.1:8000" />
+    <div class="row">
+      <div><label>API Key (opsional)</label><input id="apiKey" type="password" placeholder="OMNIVOICE_API_KEY" /></div>
+      <div style="display:flex;align-items:flex-end;"><button class="secondary" onclick="checkHealth()">Cek Server</button></div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="openTab('tts', this)">TTS 646 Bahasa</button>
+    <button class="tab" onclick="openTab('clone', this)">Voice Clone</button>
+    <button class="tab" onclick="openTab('design', this)">Voice Design</button>
+    <button class="tab" onclick="openTab('transcribe', this)">Dikte & Transkripsi</button>
+    <button class="tab" onclick="openTab('audiobook', this)">Audiobook</button>
+    <button class="tab" onclick="openTab('dub', this)">Video Dubbing</button>
+    <button class="tab" onclick="openTab('dsp', this)">Audio DSP</button>
+  </div>
+
+  <!-- 1. TTS 646 BAHASA -->
+  <section id="tts" class="card panel active">
+    <div class="row">
+      <div>
+        <label>Bahasa Populer</label>
+        <select onchange="document.getElementById('ttsLang').value=this.value">
+          <option value="id">Indonesia (id)</option><option value="en">English (en)</option>
+          <option value="ms">Melayu (ms)</option><option value="jv">Jawa (jv)</option>
+          <option value="su">Sunda (su)</option><option value="ar">Arabic (ar)</option>
+          <option value="ja">Japanese (ja)</option><option value="ko">Korean (ko)</option>
+          <option value="zh">Chinese (zh)</option><option value="es">Spanish (es)</option>
+          <option value="fr">French (fr)</option><option value="de">German (de)</option>
+          <option value="hi">Hindi (hi)</option><option value="ru">Russian (ru)</option>
+        </select>
+      </div>
+      <div><label>Kode ISO (646 Bahasa)</label><input id="ttsLang" value="id" /></div>
+    </div>
+    <label>Preset Voice Design (opsional)</label>
+    <select id="ttsPreset"></select>
+    <label>Teks Narasi</label>
+    <textarea id="ttsText" rows="4" placeholder="Ketik teks dalam bahasa apa pun..."></textarea>
+    <div class="chips">
+      <button class="chip" type="button" onclick="addTag('ttsText','[laughter]')">+ [laughter]</button>
+      <button class="chip" type="button" onclick="addTag('ttsText','[sigh]')">+ [sigh]</button>
+      <button class="chip" type="button" onclick="addTag('ttsText','[gasp]')">+ [gasp]</button>
+    </div>
+    <div class="row">
+      <div><label>Kecepatan</label><input id="ttsSpeed" type="number" step="0.1" value="1.0" /></div>
+      <div><label>Steps (16 cepat / 32 kualitas)</label><input id="ttsSteps" type="number" value="16" /></div>
+    </div>
+    <button class="primary" onclick="runTts()">Generate Suara</button>
+    <audio id="ttsPlayer" controls></audio>
+    <a id="ttsDl" class="dl" download="dvoice_tts.wav" style="display:none">Unduh WAV</a>
+    <pre id="ttsLog">Siap.</pre>
+  </section>
+
+  <!-- 2. VOICE CLONE -->
+  <section id="clone" class="card panel">
+    <label>Kode Bahasa Target (646 Bahasa — mendukung lintas bahasa)</label>
+    <input id="cloneLang" value="id" />
+    <label>Audio Referensi (3–10 detik, otomatis dibersihkan Rust DSP di HP)</label>
+    <button class="rec" id="cloneRecBtn" onclick="toggleRecord('clone')">Rekam Mikrofon</button>
+    <input id="cloneFile" type="file" accept="audio/wav" style="margin-top:8px" />
+    <label>Transkrip Referensi (opsional — kosong = auto Whisper)</label>
+    <input id="cloneRefText" placeholder="Opsional..." />
+    <label>Teks yang Ingin Diucapkan</label>
+    <textarea id="cloneText" rows="3" placeholder="Ketik teks..."></textarea>
+    <button class="primary" onclick="runClone()">Generate Voice Clone</button>
+    <audio id="clonePlayer" controls></audio>
+    <a id="cloneDl" class="dl" download="dvoice_clone.wav" style="display:none">Unduh WAV</a>
+    <pre id="cloneLog">Siap.</pre>
+  </section>
+
+  <!-- 3. VOICE DESIGN -->
+  <section id="design" class="card panel">
+    <label>Nama Preset</label>
+    <input id="vdName" placeholder="Mis. Narator Tenang" />
+    <div class="row">
+      <div><label>Gender</label><select id="vdGender"><option>male</option><option>female</option></select></div>
+      <div><label>Usia</label><select id="vdAge"><option>young adult</option><option>middle-aged</option><option>elderly</option></select></div>
+    </div>
+    <div class="row">
+      <div><label>Pitch</label><select id="vdPitch"><option>low pitch</option><option selected>medium pitch</option><option>high pitch</option></select></div>
+      <div><label>Aksen / Gaya</label><input id="vdAccent" value="clear studio" /></div>
+    </div>
+    <button class="primary" onclick="saveDesignPreset()">Simpan Preset ke Galeri</button>
+    <pre id="vdLog"></pre>
+  </section>
+
+  <!-- 4. DIKTE & TRANSKRIPSI MANDIRI -->
+  <section id="transcribe" class="card panel">
+    <div class="row">
+      <div><label>Bahasa (id / en / auto)</label><input id="asrLang" value="id" /></div>
+      <div style="display:flex;align-items:flex-end;">
+        <button class="secondary" id="liveDictBtn" onclick="toggleLiveDictation()">Dikte Live (Offline HP)</button>
+      </div>
+    </div>
+    <label>Atau Rekam / Upload WAV untuk Transkripsi Whisper Server (Colab)</label>
+    <button class="rec" id="asrRecBtn" onclick="toggleRecord('asr')">Rekam Audio untuk Transkripsi</button>
+    <input id="asrFile" type="file" accept="audio/*" style="margin-top:8px" />
+    <button class="primary" onclick="runTranscribe()">Transkripsi via Whisper Server</button>
+    <label>Hasil Transkrip / Dikte</label>
+    <textarea id="asrOutput" rows="4" placeholder="Hasil teks akan muncul di sini..."></textarea>
+    <div class="row">
+      <button class="secondary" onclick="sendTranscriptToTts()">Kirim ke TTS</button>
+      <button class="secondary" onclick="sendTranscriptToAudiobook()">Kirim ke Audiobook</button>
+    </div>
+    <pre id="asrLog">Siap.</pre>
+  </section>
+
+  <!-- 5. AUDIOBOOK -->
+  <section id="audiobook" class="card panel">
+    <div class="row">
+      <div><label>Bahasa (646 Bahasa)</label><input id="abLang" value="id" /></div>
+      <div><label>Jeda Antar Segmen (ms)</label><input id="abPause" type="number" value="350" /></div>
+    </div>
+    <label>Naskah Panjang (dipecah & digabung 1 WAV oleh Rust di HP)</label>
+    <textarea id="abText" rows="5" placeholder="Tempel naskah panjang..."></textarea>
+    <button class="primary" onclick="runAudiobook()">Render Audiobook Lengkap</button>
+    <audio id="abPlayer" controls></audio>
+    <a id="abDl" class="dl" download="dvoice_audiobook.wav" style="display:none">Unduh Audiobook WAV</a>
+    <pre id="abLog">Siap.</pre>
+  </section>
+
+  <!-- 6. VIDEO DUBBING -->
+  <section id="dub" class="card panel">
+    <label>Bahasa Target Dubbing (646 Bahasa)</label>
+    <input id="dubLang" value="id" />
+    <label>Subtitle (.srt)</label>
+    <textarea id="dubSrt" rows="6" placeholder="1&#10;00:00:00,500 --> 00:00:03,200&#10;Halo semuanya, selamat datang!"></textarea>
+    <button class="primary" onclick="runDubbing()">Render Track Dubbing Sinkron</button>
+    <audio id="dubPlayer" controls></audio>
+    <a id="dubDl" class="dl" download="dvoice_dubbing.wav" style="display:none">Unduh Track Dubbing WAV</a>
+    <pre id="dubLog">Siap.</pre>
+  </section>
+
+  <!-- 7. AUDIO DSP OFFLINE -->
+  <section id="dsp" class="card panel">
+    <label>Rekam atau Pilih WAV (100% offline di HP dengan Rust DSP)</label>
+    <button class="rec" id="dspRecBtn" onclick="toggleRecord('dsp')">Rekam Mikrofon</button>
+    <input id="dspFile" type="file" accept="audio/wav" style="margin-top:8px" />
+    <div class="row">
+      <div><label>Trim Mulai (ms)</label><input id="dspStart" type="number" placeholder="0" /></div>
+      <div><label>Trim Akhir (ms)</label><input id="dspEnd" type="number" placeholder="akhir" /></div>
+    </div>
+    <div class="row">
+      <div><label>Noise Gate</label><input id="dspGate" type="number" step="0.005" value="0.012" /></div>
+      <div><label>Speed Time-Stretch</label><input id="dspSpeed" type="number" step="0.1" value="1.0" /></div>
+    </div>
+    <button class="primary" onclick="runLocalDsp()">Bersihkan & Proses Audio</button>
+    <audio id="dspPlayer" controls></audio>
+    <a id="dspDl" class="dl" download="dvoice_cleaned.wav" style="display:none">Unduh WAV Bersih</a>
+    <pre id="dspLog">Siap (offline).</pre>
+  </section>
+
+  <script>
+    const recordedB64 = {};
+    let recState = null;
+    let liveRec = null;
+    const isTauri = () => Boolean(window.__TAURI__?.core?.invoke);
+
+    const urlEl = document.getElementById('serverUrl');
+    const keyEl = document.getElementById('apiKey');
+    if (localStorage.getItem('dvoice_url')) urlEl.value = localStorage.getItem('dvoice_url');
+    if (localStorage.getItem('dvoice_key')) keyEl.value = localStorage.getItem('dvoice_key');
+
+    function baseUrl() {
+      const u = urlEl.value.trim().replace(/\/+$/, '');
+      localStorage.setItem('dvoice_url', u);
+      localStorage.setItem('dvoice_key', keyEl.value.trim());
+      return u;
+    }
+
+    function openTab(id, btn) {
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      if (btn) btn.classList.add('active');
+    }
+
+    function addTag(elId, tag) {
+      const ta = document.getElementById(elId);
+      ta.value = (ta.value ? ta.value + ' ' : '') + tag + ' ';
+      ta.focus();
+    }
+
+    function abToB64(buf) {
+      let s = '';
+      const bytes = new Uint8Array(buf);
+      for (let i = 0; i < bytes.byteLength; i++) s += String.fromCharCode(bytes[i]);
+      return btoa(s);
+    }
+
+    function setAudioB64(playerId, dlId, b64) {
+      const url = 'data:audio/wav;base64,' + b64;
+      document.getElementById(playerId).src = url;
+      const dl = document.getElementById(dlId);
+      dl.href = url;
+      dl.style.display = 'inline-block';
+    }
+
+    function encodeWav(samples, sr) {
+      const buf = new ArrayBuffer(44 + samples.length * 2);
+      const v = new DataView(buf);
+      const ws = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+      ws(0,'RIFF'); v.setUint32(4, 36 + samples.length * 2, true);
+      ws(8,'WAVE'); ws(12,'fmt '); v.setUint32(16, 16, true);
+      v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true);
+      v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+      ws(36,'data'); v.setUint32(40, samples.length * 2, true);
+      let off = 44;
+      for (let i = 0; i < samples.length; i++, off += 2) {
+        const s = Math.max(-1, Math.min(1, samples[i]));
+        v.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+      }
+      return buf;
+    }
+
+    async function toggleRecord(slot) {
+      const btn = document.getElementById(slot + 'RecBtn');
+      if (recState && recState.slot === slot) {
+        recState.proc.disconnect(); recState.src.disconnect();
+        recState.stream.getTracks().forEach(t => t.stop());
+        const sr = recState.ctx.sampleRate;
+        await recState.ctx.close();
+        const total = recState.chunks.reduce((a, b) => a + b.length, 0);
+        const merged = new Float32Array(total);
+        let pos = 0;
+        for (const c of recState.chunks) { merged.set(c, pos); pos += c.length; }
+        recordedB64[slot] = abToB64(encodeWav(merged, sr));
+        btn.classList.remove('recording');
+        btn.textContent = `Rekaman siap (${(total / sr).toFixed(1)} dtk) — Klik rekam ulang`;
+        recState = null;
+        return;
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const src = ctx.createMediaStreamSource(stream);
+      const proc = ctx.createScriptProcessor(4096, 1, 1);
+      const chunks = [];
+      proc.onaudioprocess = e => chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+      src.connect(proc); proc.connect(ctx.destination);
+      recState = { slot, stream, ctx, src, proc, chunks };
+      btn.classList.add('recording');
+      btn.textContent = 'Merekam... Klik untuk Berhenti';
+    }
+
+    function toggleLiveDictation() {
+      const btn = document.getElementById('liveDictBtn');
+      const log = document.getElementById('asrLog');
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) { log.textContent = 'Web Speech API tidak tersedia di WebView ini; gunakan tombol Transkripsi via Whisper Server.'; return; }
+      if (liveRec) { liveRec.stop(); liveRec = null; btn.textContent = 'Dikte Live (Offline HP)'; return; }
+      const r = new SR();
+      r.lang = document.getElementById('asrLang').value.trim() || 'id-ID';
+      r.continuous = true;
+      r.interimResults = true;
+      r.onresult = e => {
+        let out = '';
+        for (let i = 0; i < e.results.length; i++) out += e.results[i][0].transcript + ' ';
+        document.getElementById('asrOutput').value = out.trim();
+      };
+      r.onerror = e => { log.textContent = 'Dikte live: ' + e.error; };
+      r.onend = () => { liveRec = null; btn.textContent = 'Dikte Live (Offline HP)'; };
+      r.start();
+      liveRec = r;
+      btn.textContent = 'Stop Dikte Live';
+      log.textContent = 'Mendengarkan mikrofon...';
+    }
+
+    async function getInputWavB64(slot, fileId) {
+      const fi = document.getElementById(fileId);
+      if (fi.files && fi.files[0]) return abToB64(await fi.files[0].arrayBuffer());
+      if (recordedB64[slot]) return recordedB64[slot];
+      throw new Error('Rekam mikrofon atau pilih file audio terlebih dahulu.');
+    }
+
+    function sendTranscriptToTts() {
+      document.getElementById('ttsText').value = document.getElementById('asrOutput').value;
+      openTab('tts', document.querySelectorAll('.tab')[0]);
+    }
+
+    function sendTranscriptToAudiobook() {
+      document.getElementById('abText').value = document.getElementById('asrOutput').value;
+      openTab('audiobook', document.querySelectorAll('.tab')[4]);
+    }
+
+    async function runTranscribe() {
+      const log = document.getElementById('asrLog');
+      try {
+        const wavB64 = await getInputWavB64('asr', 'asrFile');
+        log.textContent = 'Mengirim ke Whisper server (/v1/audio/transcriptions)...';
+        let body;
+        if (isTauri()) {
+          body = await window.__TAURI__.core.invoke('omnivoice_transcribe', {
+            serverUrl: baseUrl(),
+            apiKey: keyEl.value.trim() || null,
+            wavBase64: wavB64,
+            language: document.getElementById('asrLang').value.trim() || null
+          });
+        } else {
+          const bin = atob(wavB64); const arr = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+          const fd = new FormData();
+          fd.append('model', 'whisper-1');
+          fd.append('file', new Blob([arr], { type: 'audio/wav' }), 'audio.wav');
+          const lang = document.getElementById('asrLang').value.trim();
+          if (lang && lang !== 'auto') fd.append('language', lang);
+          const headers = {};
+          if (keyEl.value.trim()) headers['Authorization'] = 'Bearer ' + keyEl.value.trim();
+          const res = await fetch(baseUrl() + '/v1/audio/transcriptions', { method: 'POST', headers, body: fd });
+          body = await res.text();
+          if (!res.ok) throw new Error(body);
+        }
+        try {
+          const parsed = JSON.parse(body);
+          document.getElementById('asrOutput').value = parsed.text || body;
+        } catch {
+          document.getElementById('asrOutput').value = body;
+        }
+        log.textContent = 'Transkripsi selesai.';
+      } catch (e) { log.textContent = 'Error: ' + e.message; }
+    }
+
+    function loadPresets() {
+      const list = JSON.parse(localStorage.getItem('dvoice_presets') || '[]');
+      const sel = document.getElementById('ttsPreset');
+      sel.innerHTML = '<option value="">(Auto Voice OmniVoice)</option>' +
+        list.map(p => `<option value="${p.instruct}">${p.name} — ${p.instruct}</option>`).join('');
+    }
+
+    function saveDesignPreset() {
+      const name = document.getElementById('vdName').value.trim();
+      if (!name) return;
+      const instruct = [
+        document.getElementById('vdGender').value,
+        document.getElementById('vdAge').value,
+        document.getElementById('vdPitch').value,
+        document.getElementById('vdAccent').value.trim()
+      ].filter(Boolean).join(', ');
+      const list = JSON.parse(localStorage.getItem('dvoice_presets') || '[]');
+      list.push({ name, instruct });
+      localStorage.setItem('dvoice_presets', JSON.stringify(list));
+      loadPresets();
+      document.getElementById('vdLog').textContent = `Tersimpan: ${name} (${instruct})`;
+    }
+
+    async function checkHealth() {
+      const pill = document.getElementById('connPill');
+      try {
+        let txt;
+        if (isTauri()) {
+          txt = await window.__TAURI__.core.invoke('omnivoice_health', { serverUrl: baseUrl(), apiKey: keyEl.value.trim() || null });
+        } else {
+          const r = await fetch(baseUrl() + '/health');
+          txt = await r.text();
+          if (!r.ok) throw new Error(txt);
+        }
+        pill.textContent = 'Terhubung'; pill.className = 'pill ok';
+        document.getElementById('ttsLog').textContent = 'Server OK: ' + txt;
+      } catch (e) {
+        pill.textContent = 'Offline'; pill.className = 'pill err';
+        document.getElementById('ttsLog').textContent = 'Gagal: ' + e.message;
+      }
+    }
+
+    async function callTtsRaw(payload) {
+      if (isTauri()) {
+        return await window.__TAURI__.core.invoke('omnivoice_tts_json', {
+          serverUrl: baseUrl(),
+          apiKey: keyEl.value.trim() || null,
+          payloadJson: JSON.stringify(payload)
+        });
+      }
+      const headers = { 'Content-Type': 'application/json' };
+      if (keyEl.value.trim()) headers['Authorization'] = 'Bearer ' + keyEl.value.trim();
+      const res = await fetch(baseUrl() + '/v1/audio/speech', { method: 'POST', headers, body: JSON.stringify(payload) });
+      if (!res.ok) throw new Error(await res.text());
+      return abToB64(await res.arrayBuffer());
+    }
+
+    async function runTts() {
+      const log = document.getElementById('ttsLog');
+      log.textContent = 'Merender suara...';
+      try {
+        const payload = {
+          model: 'omnivoice',
+          input: document.getElementById('ttsText').value.trim(),
+          language: document.getElementById('ttsLang').value.trim() || 'id',
+          speed: parseFloat(document.getElementById('ttsSpeed').value) || 1.0,
+          num_step: parseInt(document.getElementById('ttsSteps').value, 10) || 16,
+          response_format: 'wav'
+        };
+        const instruct = document.getElementById('ttsPreset').value;
+        if (instruct) payload.instruct = instruct;
+        const b64 = await callTtsRaw(payload);
+        setAudioB64('ttsPlayer', 'ttsDl', b64);
+        log.textContent = `Selesai (bahasa: ${payload.language}).`;
+      } catch (e) { log.textContent = 'Error: ' + e.message; }
+    }
+
+    async function runClone() {
+      const log = document.getElementById('cloneLog');
+      try {
+        const refB64 = await getInputWavB64('clone', 'cloneFile');
+        log.textContent = 'Membersihkan referensi & merender voice clone...';
+        let b64;
+        if (isTauri()) {
+          b64 = await window.__TAURI__.core.invoke('omnivoice_tts_clone', {
+            serverUrl: baseUrl(),
+            apiKey: keyEl.value.trim() || null,
+            text: document.getElementById('cloneText').value.trim(),
+            language: document.getElementById('cloneLang').value.trim() || 'id',
+            speed: 1.0,
+            numStep: 16,
+            refWavBase64: refB64,
+            refText: document.getElementById('cloneRefText').value.trim() || null
+          });
+        } else {
+          const bin = atob(refB64); const arr = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+          const fd = new FormData();
+          fd.append('model', 'omnivoice');
+          fd.append('input', document.getElementById('cloneText').value.trim());
+          fd.append('language', document.getElementById('cloneLang').value.trim() || 'id');
+          fd.append('response_format', 'wav');
+          fd.append('ref_audio', new Blob([arr], { type: 'audio/wav' }), 'reference.wav');
+          const rt = document.getElementById('cloneRefText').value.trim();
+          if (rt) fd.append('ref_text', rt);
+          const headers = {};
+          if (keyEl.value.trim()) headers['Authorization'] = 'Bearer ' + keyEl.value.trim();
+          const res = await fetch(baseUrl() + '/v1/audio/speech', { method: 'POST', headers, body: fd });
+          if (!res.ok) throw new Error(await res.text());
+          b64 = abToB64(await res.arrayBuffer());
+        }
+        setAudioB64('clonePlayer', 'cloneDl', b64);
+        log.textContent = 'Voice Clone selesai!';
+      } catch (e) { log.textContent = 'Error: ' + e.message; }
+    }
+
+    async function runAudiobook() {
+      const log = document.getElementById('abLog');
+      if (!isTauri()) { log.textContent = 'Penggabungan WAV Audiobook butuh build APK Tauri.'; return; }
+      try {
+        const text = document.getElementById('abText').value.trim();
+        const lang = document.getElementById('abLang').value.trim() || 'id';
+        const pauseMs = parseInt(document.getElementById('abPause').value, 10) || 350;
+        const chunks = await window.__TAURI__.core.invoke('split_audiobook', { text, maxChars: 240 });
+        const wavs = [];
+        for (let i = 0; i < chunks.length; i++) {
+          log.textContent = `Merender segmen ${i + 1}/${chunks.length}...`;
+          const b64 = await callTtsRaw({ model: 'omnivoice', input: chunks[i], language: lang, speed: 1.0, num_step: 16, response_format: 'wav' });
+          wavs.push(b64);
+        }
+        log.textContent = 'Menggabungkan segmen di Rust...';
+        const out = await window.__TAURI__.core.invoke('concat_wavs', { wavsBase64: wavs, pauseMs });
+        setAudioB64('abPlayer', 'abDl', out.wav_base64);
+        log.textContent = `Selesai! ${chunks.length} segmen, total ${out.duration_ms} ms.`;
+      } catch (e) { log.textContent = 'Error: ' + e.message; }
+    }
+
+    async function runDubbing() {
+      const log = document.getElementById('dubLog');
+      if (!isTauri()) { log.textContent = 'Sinkronisasi Dubbing butuh build APK Tauri.'; return; }
+      try {
+        const srt = document.getElementById('dubSrt').value;
+        const lang = document.getElementById('dubLang').value.trim() || 'id';
+        const cues = await window.__TAURI__.core.invoke('parse_dub_srt', { srt });
+        const items = [];
+        for (let i = 0; i < cues.length; i++) {
+          const c = cues[i];
+          log.textContent = `Dubbing cue ${i + 1}/${cues.length}...`;
+          const b64 = await callTtsRaw({
+            model: 'omnivoice', input: c.text, language: lang,
+            speed: c.recommended_speed, num_step: 16, response_format: 'wav'
+          });
+          items.push({ start_ms: c.start_ms, end_ms: c.end_ms, wav_base64: b64 });
+        }
+        log.textContent = 'Menyinkronkan timeline di Rust...';
+        const out = await window.__TAURI__.core.invoke('assemble_dub_timeline', { items });
+        setAudioB64('dubPlayer', 'dubDl', out.wav_base64);
+        log.textContent = `Dubbing selesai! ${cues.length} cue, durasi ${out.duration_ms} ms.`;
+      } catch (e) { log.textContent = 'Error: ' + e.message; }
+    }
+
+    async function runLocalDsp() {
+      const log = document.getElementById('dspLog');
+      if (!isTauri()) { log.textContent = 'Audio DSP lokal berjalan di build APK Tauri.'; return; }
+      try {
+        const wavB64 = await getInputWavB64('dsp', 'dspFile');
+        log.textContent = 'Memproses DSP offline...';
+        const sVal = document.getElementById('dspStart').value;
+        const eVal = document.getElementById('dspEnd').value;
+        const out = await window.__TAURI__.core.invoke('dsp_process_wav', {
+          wavBase64: wavB64,
+          options: {
+            trim_start_ms: sVal ? parseInt(sVal, 10) : null,
+            trim_end_ms: eVal ? parseInt(eVal, 10) : null,
+            trim_silence: false,
+            highpass_hz: 80.0,
+            noise_gate: parseFloat(document.getElementById('dspGate').value) || 0.012,
+            compressor_threshold: 0.55,
+            compressor_ratio: 2.5,
+            speed_factor: parseFloat(document.getElementById('dspSpeed').value) || 1.0,
+            normalize_peak: 0.92
+          }
+        });
+        setAudioB64('dspPlayer', 'dspDl', out.wav_base64);
+        log.textContent = `Selesai! ${out.duration_ms} ms @ ${out.sample_rate} Hz.`;
+      } catch (e) { log.textContent = 'Error: ' + e.message; }
+    }
+
+    loadPresets();
+  </script>
+</body>
+</html>

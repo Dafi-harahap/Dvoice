@@ -1,0 +1,13 @@
+# Rust / Tauri build outputs
+/target/
+/src-tauri/target/
+/src-tauri/gen/
+**/*.apk
+**/*.aab
+**/*.keystore
+
+# Local runtime data & OS files
+/data/
+/models/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,47 @@
+name: Build DVoice Android APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK, NDK & Tauri CLI v2
+        run: |
+          yes | sdkmanager --licenses || true
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;26.3.11579264"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/26.3.11579264" >> $GITHUB_ENV
+          cargo install tauri-cli --version "^2" --locked
+      - name: Init Android, Generate Icons & Patch Permissions
+        run: |
+          cargo tauri android init --ci
+          cargo tauri icon src-tauri/icons/icon.png
+          python3 scripts/patch_android_manifest.py
+      - name: Build Signed Release APK (aarch64)
+        run: |
+          cargo tauri android build --apk --target aarch64
+          UNSIGNED=$(find src-tauri/gen/android/app/build/outputs/apk -name "*unsigned*.apk" | head -n 1)
+          if [ -n "$UNSIGNED" ]; then
+            keytool -genkey -v -keystore dvoice-release.keystore -alias dvoice -keyalg RSA -keysize 2048 -validity 10000 -storepass dvoice123 -keypass dvoice123 -dname "CN=DVoice,O=DVoice,C=ID"
+            "$ANDROID_HOME/build-tools/34.0.0/zipalign" -v -p 4 "$UNSIGNED" dvoice-aligned.apk
+            "$ANDROID_HOME/build-tools/34.0.0/apksigner" sign --ks dvoice-release.keystore --ks-pass pass:dvoice123 --key-pass pass:dvoice123 --out DVoice-arm64-signed.apk dvoice-aligned.apk
+          else
+            SIGNED=$(find src-tauri/gen/android/app/build/outputs/apk -name "*.apk" | head -n 1)
+            cp "$SIGNED" DVoice-arm64-signed.apk
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dvoice-android-apk
+          path: DVoice-arm64-signed.apk
